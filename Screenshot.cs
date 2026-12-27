@@ -23,7 +23,7 @@ namespace Screenshot {
                 CaptureFrame(()=>Screen.FromPoint(Cursor.Position).Bounds,
                     (g,area)=>{ if(demo) DrawGrid(g,area);
                                 else g.CopyFromScreen(area.Location,Point.Empty,area.Size); },
-                    (image,origin)=>{ using(var editor=new Overlay(image,origin)) editor.ShowDialog(); });
+                    (image,origin)=>{ using(var editor=new Overlay(image,origin,System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Korasaka","Screenshot","color.txt"))) editor.ShowDialog(); });
             } catch(Exception e) {
                 MessageBox.Show("Не удалось сделать снимок. "+e.Message,"Screenshot",MessageBoxButtons.OK,MessageBoxIcon.Error);
             }
@@ -54,7 +54,10 @@ namespace Screenshot {
     internal partial class Overlay : Form {
         readonly Bitmap frame;
         internal readonly Selection State;
-        public Overlay(Bitmap image,Point origin) {
+        public Overlay(Bitmap image,Point origin,string colorFile=null) {
+            inkFile=colorFile;
+            LoadColor();
+            sizeHint.Tick+=(s,e)=>{sizeHint.Stop();Invalidate();};
             frame=image; State=new Selection(image.Size);
             AutoScaleMode=AutoScaleMode.None;
             FormBorderStyle=FormBorderStyle.None;

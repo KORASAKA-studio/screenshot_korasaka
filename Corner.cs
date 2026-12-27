@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
@@ -56,7 +56,7 @@ namespace Screenshot {
             if(SystemInformation.IsMenuAnimationEnabled && !SystemInformation.HighContrast) animation.Start();
         }
         protected override void Dispose(bool disposing) {
-            if(disposing) animation.Dispose();
+            if(disposing) {animation.Dispose(); sizeHint.Dispose();}
             base.Dispose(disposing);
         }
         static void Panel(Graphics g,Rectangle r,float scale) {
@@ -79,7 +79,11 @@ namespace Screenshot {
                 g.TranslateTransform(b.X+b.Width/2f,b.Y+b.Height/2f); g.ScaleTransform(s,s);
                 using(var p=new Pen(i==tool?Color.FromArgb(255,132,61):Color.White,2)) {
                     p.LineJoin=LineJoin.Round; p.StartCap=p.EndCap=LineCap.Round;
-                    switch(i) {
+                    if(i==tool && sizeHint.Enabled) {
+                        using(var font=new Font("Segoe UI",14,FontStyle.Bold,GraphicsUnit.Pixel))
+                        using(var format=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center})
+                            g.DrawString(CurrentSize.ToString(),font,Brushes.Orange,new PointF(0,0),format);
+                    } else switch(i) {
                         case 0:g.DrawPolygon(p,new[]{new Point(-10,10),new Point(-8,4),new Point(4,-11),new Point(11,-5),new Point(-1,9)});
                             g.DrawLine(p,-5,0,3,6);break;
                         case 1:g.DrawLine(p,-9,9,9,-9);g.DrawLine(p,-4,-9,9,-9);g.DrawLine(p,9,-9,9,4);break;

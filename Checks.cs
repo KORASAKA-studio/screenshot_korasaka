@@ -4,7 +4,7 @@ using System.Windows.Forms;
 
 namespace Screenshot {
     internal partial class Checks : Overlay {
-        Checks(Bitmap image,Point origin):base(image,origin) {}
+        Checks(Bitmap image,Point origin,string file=null):base(image,origin,file) {}
         static int passed;
         static void Assert(bool ok,string name) {
             if(!ok) throw new InvalidOperationException(name);
@@ -96,7 +96,7 @@ namespace Screenshot {
                     form.OnMouseUp(new MouseEventArgs(MouseButtons.Left,1,40,30,0));
                     Assert(form.State.Box==box && !form.State.Active,"mouse path");
                 }
-                EditorTests(); BackgroundTests();
+                EditorTests(); BackgroundTests(); StyleTests();
                 Console.WriteLine("PASS "+passed);
                 return 0;
             } catch(Exception e) { Console.Error.WriteLine(e); return 1; }

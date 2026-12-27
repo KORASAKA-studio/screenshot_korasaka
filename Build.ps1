@@ -9,7 +9,7 @@ try {
     if ($Test) {
         $testFile=Join-Path $env:TEMP ("ScreenshotTests-"+[guid]::NewGuid()+".exe")
         try {
-            & $compiler /target:exe /main:Screenshot.Checks "/out:$testFile" @common Checks.cs EditorChecks.cs BackgroundChecks.cs
+            & $compiler /target:exe /main:Screenshot.Checks "/out:$testFile" @common Checks.cs EditorChecks.cs BackgroundChecks.cs StyleChecks.cs
             if ($LASTEXITCODE) {throw 'Test build failed'}
             & $testFile
             if ($LASTEXITCODE) {throw 'Tests failed'}

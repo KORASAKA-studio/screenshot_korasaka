@@ -1,4 +1,5 @@
-﻿using System;
+using System;
+using System.IO;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -10,34 +11,81 @@ namespace Screenshot {
         sealed class Mark {
             public int Tool;
             public Color Ink;
+            public int Pixels;
             public List<Point> Path=new List<Point>();
             public string Caption="";
             public void Paint(Graphics g) {
                 Point a=Path[0], b=Path[Path.Count-1];
                 using(var brush=new SolidBrush(Ink))
-                using(var pen=new Pen(Ink,4)) {
+                using(var pen=new Pen(Ink,Pixels)) {
                     pen.StartCap=pen.EndCap=LineCap.Round;
                     pen.LineJoin=LineJoin.Round;
                     if(Tool==1) {
                         double angle=Math.Atan2(b.Y-a.Y,b.X-a.X);
-                        double len=Math.Min(20,Math.Sqrt(Math.Pow(b.X-a.X,2)+Math.Pow(b.Y-a.Y,2))*.55);
+                        double len=Math.Min(12+2*Pixels,Math.Sqrt(Math.Pow(b.X-a.X,2)+Math.Pow(b.Y-a.Y,2))*.55);
                         g.DrawLine(pen,a,b);
                         foreach(double d in new[]{angle-.48,angle+.48})
                             g.DrawLine(pen,b.X,b.Y,b.X-(float)(len*Math.Cos(d)),b.Y-(float)(len*Math.Sin(d)));
                     } else if(Tool==2) {
                         g.DrawRectangle(pen,Math.Min(a.X,b.X),Math.Min(a.Y,b.Y),Math.Abs(a.X-b.X),Math.Abs(a.Y-b.Y));
                     } else if(Tool==3) {
-                        using(var font=new Font("Segoe UI",24,FontStyle.Bold,GraphicsUnit.Pixel))
+                        using(var font=new Font("Segoe UI",Pixels,FontStyle.Bold,GraphicsUnit.Pixel))
                             g.DrawString(Caption,font,brush,a,StringFormat.GenericTypographic);
                     } else if(Path.Count>1) g.DrawLines(pen,Path.ToArray());
-                    else g.FillEllipse(brush,a.X-2,a.Y-2,4,4);
+                    else g.FillEllipse(brush,a.X-Pixels/2f,a.Y-Pixels/2f,Pixels,Pixels);
                 }
             }
         }
         readonly List<Mark> marks=new List<Mark>();
         Mark draft;
         internal int tool=-1;
+        internal int InkArgb {get{return ink.ToArgb();}}
         Color ink=Color.FromArgb(188,32,72);
+        readonly string inkFile;
+        readonly int[] sizes={4,4,4,24};
+        readonly Timer sizeHint=new Timer{Interval=950};
+        int wheelDelta;
+        internal int CurrentSize {get{return tool<0?0:sizes[tool];}}
+
+        void LoadColor() {
+            if(inkFile==null) return;
+            try {
+                int rgb;
+                if(File.Exists(inkFile) && Int32.TryParse(File.ReadAllText(inkFile),out rgb) && rgb>=0 && rgb<=0xffffff)
+                    ink=Color.FromArgb(255,Color.FromArgb(rgb));
+            } catch(IOException) {} catch(UnauthorizedAccessException) {}
+        }
+        internal bool ChooseColor(Color color) {
+            ink=color;
+            if(inkFile==null) return true;
+            string temp=inkFile+"."+Guid.NewGuid().ToString("N");
+            try {
+                Directory.CreateDirectory(Path.GetDirectoryName(inkFile));
+                File.WriteAllText(temp,(color.ToArgb()&0xffffff).ToString());
+                if(File.Exists(inkFile)) File.Replace(temp,inkFile,null);
+                else File.Move(temp,inkFile);
+                return true;
+            } catch(IOException) {return false;}
+              catch(UnauthorizedAccessException) {return false;}
+            finally {
+                try {if(File.Exists(temp)) File.Delete(temp);}
+                catch(IOException) {} catch(UnauthorizedAccessException) {}
+            }
+        }
+        protected override void OnMouseWheel(MouseEventArgs e) {
+            base.OnMouseWheel(e);
+            if(tool<0 || State.Active || State.Box.IsEmpty) return;
+            wheelDelta+=e.Delta;
+            int steps=wheelDelta/120;
+            wheelDelta%=120;
+            if(steps==0) return;
+            bool text=tool==3;
+            sizes[tool]=Math.Max(text?8:1,Math.Min(text?144:48,CurrentSize+steps*(text?2:1)));
+            if(draft!=null) draft.Pixels=CurrentSize;
+            sizeHint.Stop();
+            sizeHint.Start();
+            Invalidate();
+        }
         bool hidden;
         internal int Count { get {return marks.Count;} }
         void PaintMarks(Graphics g,Rectangle bounds) {
@@ -74,10 +122,11 @@ namespace Screenshot {
                 Invalidate(); return;
             }
             Finish();
-            if(id<4) tool=tool==id?-1:id;
+            if(id<4) {tool=tool==id?-1:id; wheelDelta=0; sizeHint.Stop();}
             else if(id==4) {
                 using(var dlg=new ColorDialog{Color=ink,FullOpen=true})
-                    if(dlg.ShowDialog(this)==DialogResult.OK) ink=dlg.Color;
+                    if(dlg.ShowDialog(this)==DialogResult.OK && !ChooseColor(dlg.Color))
+                        MessageBox.Show(this,"Цвет применён, но сохранить его для следующего снимка не удалось.","Screenshot");
             } else {
                 try {
                     using(Bitmap result=Render()) {
@@ -117,7 +166,7 @@ namespace Screenshot {
             Finish();
             if(tool<0 || !State.Box.Contains(p) || (ModifierKeys&Keys.Shift)!=0)
                 return marks.Count>0 && State.Hit(p)==0;
-            draft=new Mark{Tool=tool,Ink=ink};
+            draft=new Mark{Tool=tool,Ink=ink,Pixels=CurrentSize};
             draft.Path.Add(p);
             if(tool!=3) Capture=true;
             Invalidate(); return true;
