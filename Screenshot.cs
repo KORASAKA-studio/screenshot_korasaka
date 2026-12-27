@@ -58,6 +58,11 @@ namespace Screenshot {
             inkFile=colorFile;
             LoadColor();
             sizeHint.Tick+=(s,e)=>{sizeHint.Stop();Invalidate();};
+            blink.Tick+=(s,e)=>{
+                Rectangle old=CaretBox;
+                caretOn=!caretOn;
+                Invalidate(Rectangle.Inflate(caretOn?CaretBox:old,3,3));
+            };
             frame=image; State=new Selection(image.Size);
             AutoScaleMode=AutoScaleMode.None;
             FormBorderStyle=FormBorderStyle.None;
@@ -81,15 +86,26 @@ namespace Screenshot {
             State.Begin(e.Location); Capture=true; Invalidate();
         }
         protected override void OnMouseCaptureChanged(EventArgs e) {
+            if(!Capture) moving=null;
             if(!Capture && State.Active) { State.CancelDrag(); Invalidate(); }
             if(!Capture && draft!=null && draft.Tool!=3) {draft=null;Invalidate();}
             base.OnMouseCaptureChanged(e);
         }
+        protected override void OnMouseLeave(EventArgs e) {
+            if(tool==3 && moving==null) TrackText(new Point(-1,-1));
+            base.OnMouseLeave(e);
+        }
         protected override void OnMouseMove(MouseEventArgs e) {
             if(State.Active) { RefreshBox(); State.Drag(e.Location); RefreshBox(); return; }
+            if(tool!=3 && sizeHint.Enabled && hintPoint!=e.Location) {
+                Invalidate(Rectangle.Inflate(HintBounds,3,3));
+                hintPoint=e.Location;
+                Invalidate(Rectangle.Inflate(HintBounds,3,3));
+            }
             if(Trace(e.Location,false)) return;
+            if(tool==3) TrackText(e.Location);
             if(State.Box.Width>0 && !hidden && PanelFor().Hit(e.Location)>=0) { Cursor=Cursors.Hand; return; }
-            if(tool>=0 && State.Box.Contains(e.Location) && (ModifierKeys&Keys.Shift)==0) { Cursor=tool==3?Cursors.IBeam:Cursors.Cross;return; }
+            if(tool>=0 && State.Box.Contains(e.Location) && (ModifierKeys&Keys.Shift)==0) { if(tool!=3) Cursor=Cursors.Cross;return; }
             switch(State.Hit(e.Location)) {
                 case 1: case 2: Cursor=Cursors.SizeWE; break;
                 case 4: case 8: Cursor=Cursors.SizeNS; break;
@@ -147,7 +163,7 @@ namespace Screenshot {
                     if(x==r.Left || x==r.Right-1 || y==r.Top || y==r.Bottom-1)
                         g.FillRectangle(Brushes.White,x-2,y-2,5,5);
             string label=r.Width+" × "+r.Height+" px";
-            if(!State.Active) {PaintCorner(g);return;}
+            if(!State.Active) {PaintTextUI(g);PaintCorner(g);PaintSizeHint(g);return;}
             Rectangle badge=Badge(r);
             using(Brush ink=new SolidBrush(Color.FromArgb(21,23,28))) g.FillRectangle(ink,badge);
             TextRenderer.DrawText(g,label,Font,badge,Color.White,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);

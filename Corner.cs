@@ -56,7 +56,7 @@ namespace Screenshot {
             if(SystemInformation.IsMenuAnimationEnabled && !SystemInformation.HighContrast) animation.Start();
         }
         protected override void Dispose(bool disposing) {
-            if(disposing) {animation.Dispose(); sizeHint.Dispose();}
+            if(disposing) {animation.Dispose(); sizeHint.Dispose(); blink.Dispose(); if(blank!=null) {Cursor=Cursors.Default;blank.Dispose();}}
             base.Dispose(disposing);
         }
         static void Panel(Graphics g,Rectangle r,float scale) {
@@ -82,7 +82,7 @@ namespace Screenshot {
                     if(i==tool && sizeHint.Enabled) {
                         using(var font=new Font("Segoe UI",14,FontStyle.Bold,GraphicsUnit.Pixel))
                         using(var format=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center})
-                            g.DrawString(CurrentSize.ToString(),font,Brushes.Orange,new PointF(0,0),format);
+                            g.DrawString(hintValue.ToString(),font,Brushes.Orange,new PointF(0,0),format);
                     } else switch(i) {
                         case 0:g.DrawPolygon(p,new[]{new Point(-10,10),new Point(-8,4),new Point(4,-11),new Point(11,-5),new Point(-1,9)});
                             g.DrawLine(p,-5,0,3,6);break;

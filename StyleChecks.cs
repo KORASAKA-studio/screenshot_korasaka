@@ -36,11 +36,48 @@ namespace Screenshot {
                     Assert(f.CurrentSize==start,"half notch");
                     f.Wheel(60);
                     Assert(f.CurrentSize==start+step,"one notch");
+                    if(i==3) {
+                        Assert(f.HintBounds.IsEmpty && f.BeamBox.Height==26,"I beam not circle");
+                        using(var screen=new Bitmap(900,600))
+                        using(var g=Graphics.FromImage(screen)) {
+                            f.OnPaint(new PaintEventArgs(g,f.ClientRectangle));
+                            Assert(screen.GetPixel(180,193).R>200 &&
+                                screen.GetPixel(177,180).R>200 && screen.GetPixel(177,205).R>200 &&
+                                screen.GetPixel(177,193).R<20,"beam bar and caps");
+                        }
+                    } else {
+                    Rectangle hint=f.HintBounds;
+                    Assert(hint.Width==start+step && hint.Height==hint.Width && hint.Right==174,"actual size");
+                    using(var preview=new Bitmap(900,600))
+                    using(var graphics=Graphics.FromImage(preview)) {
+                        f.OnPaint(new PaintEventArgs(graphics,f.ClientRectangle));
+                        Assert(preview.GetPixel(hint.X+hint.Width/2,hint.Y+hint.Height/2).B>240,"visible preview");
+                    }
+                    }
+                    Assert(f.Painted()==0,"no preview in export");
+                    if(i==2) {
+                        var wait=System.Diagnostics.Stopwatch.StartNew();
+                        while(!f.HintBounds.IsEmpty && wait.ElapsedMilliseconds<1800) {
+                            Application.DoEvents();
+                            System.Threading.Thread.Sleep(10);
+                        }
+                        Assert(f.HintBounds.IsEmpty,"preview timeout");
+                    }
                     f.Wheel(-120);
                     Assert(f.CurrentSize==start,"reverse");
                     if(i==3) {
                         f.Stroke(160,160,160,160);
+                        Assert(f.CaretBox.Location==new Point(160,160) && f.Painted()==0,"empty caret");
+                        var timer=System.Diagnostics.Stopwatch.StartNew();
+                        while(!f.CaretBox.IsEmpty && timer.ElapsedMilliseconds<1500) {
+                            Application.DoEvents(); System.Threading.Thread.Sleep(10);
+                        }
+                        Assert(f.CaretBox.IsEmpty,"caret blink");
                         f.OnKeyPress(new KeyPressEventArgs('T'));
+                        Assert(f.CaretBox.X>160,"advance caret");
+                        f.Stroke(163,165,203,205);
+                        Assert(f.CaretBox.Y==200,"drag draft");
+                        f.Stroke(203,205,163,165);
                     } else {
                         f.OnMouseDown(new MouseEventArgs(MouseButtons.Left,1,160,160,0));
                         f.OnMouseMove(new MouseEventArgs(MouseButtons.Left,0,340,240,0));
@@ -49,19 +86,53 @@ namespace Screenshot {
                     f.Wheel(1200);
                     int after=f.Painted();
                     Assert(before>0 && after>before,"live size "+i);
-                    if(i==3) f.Key(Keys.Enter);
+                    if(i==3) {
+                        f.Key(Keys.Enter);
+                        Assert(f.CaretBox.IsEmpty,"commit hides caret");
+                        f.Stroke(163,165,303,205);
+                        Assert(f.Count==1 && f.Painted()==after,"move committed");
+                        using(var output=f.Render()) {
+                            int left=output.Width;
+                            for(int y=0;y<output.Height;y++)
+                                for(int x=0;x<left;x++)
+                                    if(output.GetPixel(x,y).B>20) left=x;
+                            Assert(left>=199 && left<212,"new location in export");
+                        }
+                        f.OnMouseWheel(new MouseEventArgs(MouseButtons.None,0,303,205,600));
+                        Assert(f.Painted()>after,"grow committed");
+                        f.OnMouseWheel(new MouseEventArgs(MouseButtons.None,0,303,205,-600));
+                        Assert(f.Painted()==after,"shrink committed");
+                    }
                     else f.OnMouseUp(new MouseEventArgs(MouseButtons.Left,1,340,240,0));
                     f.Wheel(-120000);
                     Assert(f.CurrentSize==(i==3?8:1) && f.Painted()==after,"min and frozen");
                     f.Wheel(120000);
                     Assert(f.CurrentSize==(i==3?144:48),"max");
+                    if(i!=3) foreach(int x in new[]{0,899}) foreach(int y in new[]{0,599}) {
+                        f.OnMouseMove(new MouseEventArgs(MouseButtons.None,0,x,y,0));
+                        Rectangle edge=f.HintBounds;
+                        Assert(f.ClientRectangle.Contains(Rectangle.Inflate(edge,2,2)) &&
+                            Math.Abs(edge.X+edge.Width/2-x)<=edge.Width/2+6 &&
+                            Math.Abs(edge.Y+edge.Height/2-y)<=edge.Height/2+6,"follow at edges");
+                    }
                     f.Pick((i+1)%4);
+                    Assert(f.HintBounds.IsEmpty,"hide on switch");
                     Assert(f.CurrentSize==(i==2?24:4),"independent");
                     f.Pick(i);
                     Assert(f.CurrentSize==(i==3?144:48),"remember tool");
                     f.Key(Keys.Control|Keys.Z);
                     Assert(f.Painted()==0,"undo");
                 }
+                using(var f=new Checks(source,Point.Empty,file)) {
+                    IntPtr handle=f.Handle;
+                    f.Stroke(100,100,599,399);
+                    f.Pick(3);
+                    f.Stroke(598,398,598,398);
+                    Assert(f.State.Box.Contains(f.CaretBox),"caret inside selection");
+                    f.OnKeyPress(new KeyPressEventArgs('X'));
+                    Assert(f.Painted()>0,"letter at edge");
+                }
+                Console.WriteLine("PASS text beam, blinking caret, draft and committed drag, wheel resize, export, edge");
                 File.WriteAllText(file,"broken");
                 using(var invalid=new Checks(source,Point.Empty,file))
                     Assert(invalid.InkArgb==Color.FromArgb(188,32,72).ToArgb(),"invalid fallback");

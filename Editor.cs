@@ -14,6 +14,9 @@ namespace Screenshot {
             public int Pixels;
             public List<Point> Path=new List<Point>();
             public string Caption="";
+            public string MeasuredCaption;
+            public int MeasuredPixels;
+            public Size MeasuredSize;
             public void Paint(Graphics g) {
                 Point a=Path[0], b=Path[Path.Count-1];
                 using(var brush=new SolidBrush(Ink))
@@ -45,6 +48,133 @@ namespace Screenshot {
         readonly int[] sizes={4,4,4,24};
         readonly Timer sizeHint=new Timer{Interval=950};
         int wheelDelta;
+        Mark moving;
+        Point grab;
+        Point pointer=new Point(-1,-1);
+        readonly Timer blink=new Timer{Interval=530};
+        bool caretOn;
+        Cursor blank;
+        // A transparent monochrome CUR lets the overlay paint a pixel-sized I-beam.
+        Cursor BeamCursor() {
+            if(blank!=null) return blank;
+            using(var data=new MemoryStream())
+            using(var w=new BinaryWriter(data)) {
+                w.Write(new byte[]{0,0,2,0,1,0,32,32,2,0,0,0,0,0});
+                w.Write(304); w.Write(22);
+                w.Write(40); w.Write(32); w.Write(64); w.Write(65537);
+                w.Write(new byte[28]); w.Write(-1);
+                w.Write(new byte[128]);
+                for(int i=0;i<32;i++) w.Write(-1);
+                data.Position=0;
+                blank=new Cursor(data);
+            }
+            return blank;
+        }
+        void WakeCaret() {
+            blink.Stop();
+            caretOn=draft!=null && draft.Tool==3;
+            if(caretOn) blink.Start();
+        }
+        static Rectangle TextBoxOf(Mark m) {
+            if(m.MeasuredPixels==m.Pixels && m.MeasuredCaption==m.Caption)
+                return new Rectangle(m.Path[0],m.MeasuredSize);
+            using(var font=new Font("Segoe UI",m.Pixels,FontStyle.Bold,GraphicsUnit.Pixel))
+            using(var format=StringFormat.GenericTypographic)
+            using(var image=new Bitmap(1,1))
+            using(var g=Graphics.FromImage(image)) {
+                format.FormatFlags|=StringFormatFlags.MeasureTrailingSpaces;
+                var size=g.MeasureString(m.Caption,font,PointF.Empty,format);
+                m.MeasuredPixels=m.Pixels;
+                m.MeasuredCaption=m.Caption;
+                m.MeasuredSize=new Size((int)Math.Ceiling(size.Width),(int)Math.Ceiling(font.GetHeight(g)));
+                return new Rectangle(m.Path[0],m.MeasuredSize);
+            }
+        }
+        Mark TextAt(Point p) {
+            if(tool!=3 || !State.Box.Contains(p) || (!hidden && PanelFor().Hit(p)>=0)) return null;
+            if(draft!=null && TextBoxOf(draft).Contains(p)) return draft;
+            for(int i=marks.Count-1;i>=0;i--)
+                if(marks[i].Tool==3 && TextBoxOf(marks[i]).Contains(p)) return marks[i];
+            return null;
+        }
+        void RefreshPointer() {
+            Mark hit=TextAt(pointer);
+            Rectangle area=hit==null?BeamBox:TextBoxOf(hit);
+            if(!area.IsEmpty) Invalidate(Rectangle.Inflate(area,4,4));
+        }
+        void TrackText(Point p) {
+            RefreshPointer();
+            pointer=p;
+            if(tool!=3) return;
+            if(moving!=null || TextAt(p)!=null) Cursor=Cursors.SizeAll;
+            else if(State.Box.Contains(p) && (hidden || PanelFor().Hit(p)<0)) Cursor=BeamCursor();
+            else Cursor=Cursors.Cross;
+            RefreshPointer();
+        }
+        internal Rectangle CaretBox {
+            get {
+                if(draft==null || draft.Tool!=3 || !caretOn) return Rectangle.Empty;
+                Rectangle r=TextBoxOf(draft);
+                return new Rectangle(Math.Min(State.Box.Right-1,r.Right),r.Top,1,r.Height);
+            }
+        }
+        internal Rectangle BeamBox {
+            get {
+                if(tool!=3 || Cursor!=blank || blank==null || !State.Box.Contains(pointer)) return Rectangle.Empty;
+                int h=CurrentSize, w=Math.Max(4,Math.Min(16,h/3));
+                return new Rectangle(pointer.X-w/2,Math.Max(State.Box.Top,Math.Min(pointer.Y,State.Box.Bottom-h)),w,h);
+            }
+        }
+        void PaintTextUI(Graphics g) {
+            if(tool!=3) return;
+            var saved=g.Save();
+            g.SetClip(State.Box,CombineMode.Intersect);
+            Mark target=moving??TextAt(pointer);
+            if(target!=null) {
+                Rectangle box=Rectangle.Inflate(TextBoxOf(target),2,2);
+                g.DrawRectangle(Pens.Black,box);
+                using(var dash=new Pen(Color.White){DashStyle=DashStyle.Dash}) g.DrawRectangle(dash,box);
+            }
+            Rectangle c=CaretBox, b=BeamBox;
+            foreach(int width in new[]{3,1}) using(var pen=new Pen(width==3?Color.Black:Color.White,width)) {
+                if(!c.IsEmpty) g.DrawLine(pen,c.X,c.Y,c.X,c.Bottom-1);
+                if(!b.IsEmpty && target==null && (draft==null || pointer!=draft.Path[0])) {
+                    g.DrawLine(pen,pointer.X,b.Y,pointer.X,b.Bottom-1);
+                    g.DrawLine(pen,b.Left,b.Top,b.Right,b.Top);
+                    g.DrawLine(pen,b.Left,b.Bottom-1,b.Right,b.Bottom-1);
+                }
+            }
+            g.Restore(saved);
+        }
+        int hintValue;
+        Point hintPoint;
+        static int HintAxis(int pos,int extent,int diameter) {
+            int start=pos-diameter-6;
+            if(start<2) start=pos+6;
+            return Math.Max(2,Math.Min(extent-diameter-2,start));
+        }
+        internal Rectangle HintBounds {
+            get {
+                if(!sizeHint.Enabled || tool<0 || tool==3) return Rectangle.Empty;
+                int d=CurrentSize;
+                return new Rectangle(HintAxis(hintPoint.X,ClientSize.Width,d),
+                    HintAxis(hintPoint.Y,ClientSize.Height,d),d,d);
+            }
+        }
+        void PaintSizeHint(Graphics g) {
+            Rectangle r=HintBounds;
+            if(r.IsEmpty) return;
+            var saved=g.Save();
+            g.SmoothingMode=SmoothingMode.AntiAlias;
+            g.PixelOffsetMode=PixelOffsetMode.Half;
+            g.FillEllipse(Brushes.Black,Rectangle.Inflate(r,2,2));
+            g.FillEllipse(Brushes.White,Rectangle.Inflate(r,1,1));
+            using(var brush=new SolidBrush(ink)) {
+                if(r.Width==1) g.FillRectangle(brush,r);
+                else g.FillEllipse(brush,r);
+            }
+            g.Restore(saved);
+        }
         internal int CurrentSize {get{return tool<0?0:sizes[tool];}}
 
         void LoadColor() {
@@ -80,9 +210,15 @@ namespace Screenshot {
             wheelDelta%=120;
             if(steps==0) return;
             bool text=tool==3;
-            sizes[tool]=Math.Max(text?8:1,Math.Min(text?144:48,CurrentSize+steps*(text?2:1)));
-            if(draft!=null) draft.Pixels=CurrentSize;
+            Mark target=text?(moving??TextAt(e.Location)??draft):null;
+            int value=target==null?CurrentSize:target.Pixels;
+            hintValue=Math.Max(text?8:1,Math.Min(text?144:48,value+steps*(text?2:1)));
+            if(target==null || target==draft) sizes[tool]=hintValue;
+            if(target!=null) target.Pixels=hintValue;
+            else if(draft!=null) draft.Pixels=CurrentSize;
+            if(text) { TrackText(e.Location); WakeCaret(); }
             sizeHint.Stop();
+            hintPoint=e.Location;
             sizeHint.Start();
             Invalidate();
         }
@@ -110,19 +246,19 @@ namespace Screenshot {
         void Finish() {
             if(draft==null) return;
             if(draft.Tool==0 || draft.Path.Count>1 || draft.Caption.Length>0) marks.Add(draft);
-            draft=null; Capture=false; Invalidate();
+            draft=null; WakeCaret(); Capture=false; Invalidate();
         }
         internal Action<Bitmap> CopyImage=b=>Clipboard.SetImage(b);
         internal Action<Bitmap> SavePng=null;
         void ActionAt(int id) {
             if(id==8) { Close(); return; }
             if(id==5) {
-                if(draft!=null) {draft=null; Capture=false;}
+                if(draft!=null) {draft=null; WakeCaret(); Capture=false;}
                 else if(marks.Count>0) marks.RemoveAt(marks.Count-1);
                 Invalidate(); return;
             }
             Finish();
-            if(id<4) {tool=tool==id?-1:id; wheelDelta=0; sizeHint.Stop();}
+            if(id<4) {tool=tool==id?-1:id; wheelDelta=0; sizeHint.Stop(); Cursor=Cursors.Cross;}
             else if(id==4) {
                 using(var dlg=new ColorDialog{Color=ink,FullOpen=true})
                     if(dlg.ShowDialog(this)==DialogResult.OK && !ChooseColor(dlg.Color))
@@ -157,21 +293,44 @@ namespace Screenshot {
             string s=draft.Caption;
             if(e.KeyChar=='\b' && s.Length>0) s=s.Substring(0,s.Length-1);
             else if(!Char.IsControl(e.KeyChar)) s+=e.KeyChar;
-            draft.Caption=s; e.Handled=true; Invalidate();
+            draft.Caption=s; TrackText(pointer); WakeCaret(); e.Handled=true; Invalidate();
         }
         bool Edit(Point p) {
             if(State.Box.Width==0) return false;
             int id=hidden?-1:PanelFor().Hit(p);
             if(id>=0) {if(id<9) ActionAt(id); return true;}
+            if(tool==3 && (ModifierKeys&Keys.Shift)==0) {
+                Mark hit=TextAt(p);
+                if(hit!=null) {
+                    if(hit!=draft) Finish();
+                    moving=hit;
+                    grab=new Point(p.X-hit.Path[0].X,p.Y-hit.Path[0].Y);
+                    Capture=true; TrackText(p); return true;
+                }
+            }
             Finish();
             if(tool<0 || !State.Box.Contains(p) || (ModifierKeys&Keys.Shift)!=0)
                 return marks.Count>0 && State.Hit(p)==0;
             draft=new Mark{Tool=tool,Ink=ink,Pixels=CurrentSize};
             draft.Path.Add(p);
+            if(tool==3) {
+                Rectangle box=State.Box;
+                int height=TextBoxOf(draft).Height;
+                draft.Path[0]=new Point(Math.Max(box.Left,Math.Min(p.X,box.Right-CurrentSize)),
+                    Math.Max(box.Top,Math.Min(p.Y,box.Bottom-height)));
+            }
             if(tool!=3) Capture=true;
+            else { TrackText(p); WakeCaret(); }
             Invalidate(); return true;
         }
         bool Trace(Point p,bool end) {
+            if(moving!=null) {
+                Rectangle r=State.Box, box=TextBoxOf(moving);
+                moving.Path[0]=new Point(Math.Max(r.Left,Math.Min(r.Right-box.Width,p.X-grab.X)),
+                    Math.Max(r.Top,Math.Min(r.Bottom-box.Height,p.Y-grab.Y)));
+                if(end) {moving=null; Capture=false;}
+                TrackText(p); WakeCaret(); Invalidate(r); return true;
+            }
             if(draft==null || draft.Tool==3) return false;
             var path=draft.Path;
             if(p!=path[path.Count-1]) {

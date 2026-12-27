@@ -2,14 +2,14 @@
 
 Capture a region of your Windows desktop, draw an arrow or type a label directly on the frozen screen, then paste the result into another app. Screenshot processes the image locally and does not upload it.
 
-**v0.3.0 · Windows x64 preview** · .NET Framework 4.8.1 · Portable
+**v0.4.0 · Windows x64 preview** · .NET Framework 4.8.1 · Portable
 
-[**Download Screenshot for Windows x64 (ZIP)**](https://raw.githubusercontent.com/KORASAKA-studio/screenshot_korasaka/main/downloads/Screenshot-v0.3.0-win-x64.zip) · [Source code](https://github.com/KORASAKA-studio/screenshot_korasaka/archive/refs/heads/main.zip)
+[**Download Screenshot for Windows x64 (ZIP)**](https://raw.githubusercontent.com/KORASAKA-studio/screenshot_korasaka/main/downloads/Screenshot-v0.4.0-win-x64.zip) · [Source code](https://github.com/KORASAKA-studio/screenshot_korasaka/archive/refs/heads/main.zip)
 
 <details>
 <summary>Verify the Windows ZIP (SHA-256)</summary>
 
-<code>a2d4c0f141553bf86b93418248298cad111cfb1e4303f0ce8a3cb628b3ba4ed4</code>
+<code>eb4a1d13dc505e1568f255cdadf34d8105c3fa5847e5da805cde0b378ed92d0b</code>
 
 </details>
 
@@ -27,7 +27,7 @@ Capture a region of your Windows desktop, draw an arrow or type a label directly
 | F2 | Hide or restore the toolbar |
 | Esc | Cancel without exporting |
 
-Use the color swatch to choose a color. Screenshot remembers it across captures and restarts in %LOCALAPPDATA%\Korasaka\Screenshot\color.txt. Each tool has its own size for the current capture. Finished annotations keep their original size.
+Use the color swatch to choose a color. Screenshot remembers it across captures and restarts in %LOCALAPPDATA%\Korasaka\Screenshot\color.txt. Each tool has its own size for the current capture. A dot previews stroke width as you scroll. With **T** selected, the I-beam shows the font size and a blinking caret marks the insertion point. Drag a label to move it. After pressing **Enter**, hover over a label until its outline appears, then scroll to resize it. These guides stay out of the exported image.
 
 ## Build and test
 
