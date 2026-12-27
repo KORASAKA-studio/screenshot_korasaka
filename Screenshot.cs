@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Windows.Forms;
@@ -8,18 +8,31 @@ namespace Screenshot {
         [STAThread]
         static void Main(string[] args) {
             Application.EnableVisualStyles();
-            bool demo=Array.IndexOf(args,"--grid")>=0;
-            Rectangle area=Screen.FromPoint(Cursor.Position).Bounds;
+            if(Array.IndexOf(args,"--grid")>=0) { Capture(true); return; }
+            SingleInstance(@"Local\Korasaka.Screenshot.Tray",()=>{using(var tray=new Tray()) Application.Run(tray);});
+        }
+        internal static void SingleInstance(string name,Action run) {
+            bool first;
+            using(var instance=new System.Threading.Mutex(false,name,out first)) {
+                if(!first) return;
+                run();
+            }
+        }
+        internal static void Capture(bool demo) {
             try {
-                using(Bitmap frame=new Bitmap(area.Width,area.Height,PixelFormat.Format32bppRgb)) {
-                    using(Graphics g=Graphics.FromImage(frame)) {
-                        if(demo) DrawGrid(g,area);
-                        else g.CopyFromScreen(area.Location,Point.Empty,area.Size);
-                    }
-                    using(Overlay form=new Overlay(frame,area.Location)) Application.Run(form);
-                }
+                CaptureFrame(()=>Screen.FromPoint(Cursor.Position).Bounds,
+                    (g,area)=>{ if(demo) DrawGrid(g,area);
+                                else g.CopyFromScreen(area.Location,Point.Empty,area.Size); },
+                    (image,origin)=>{ using(var editor=new Overlay(image,origin)) editor.ShowDialog(); });
             } catch(Exception e) {
-                MessageBox.Show("Capture failed. "+e.Message,"Screenshot",MessageBoxButtons.OK,MessageBoxIcon.Error);
+                MessageBox.Show("Не удалось сделать снимок. "+e.Message,"Screenshot",MessageBoxButtons.OK,MessageBoxIcon.Error);
+            }
+        }
+        internal static void CaptureFrame(Func<Rectangle> monitor,Action<Graphics,Rectangle> read,Action<Bitmap,Point> edit) {
+            Rectangle area=monitor();
+            using(Bitmap frame=new Bitmap(area.Width,area.Height,PixelFormat.Format32bppRgb)) {
+                using(Graphics g=Graphics.FromImage(frame)) read(g,area);
+                edit(frame,area.Location);
             }
         }
         static void DrawGrid(Graphics g,Rectangle area) {
@@ -138,6 +151,3 @@ namespace Screenshot {
         }
     }
 }
-
-
-

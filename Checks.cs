@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -96,13 +96,10 @@ namespace Screenshot {
                     form.OnMouseUp(new MouseEventArgs(MouseButtons.Left,1,40,30,0));
                     Assert(form.State.Box==box && !form.State.Active,"mouse path");
                 }
-                EditorTests();
+                EditorTests(); BackgroundTests();
                 Console.WriteLine("PASS "+passed);
                 return 0;
             } catch(Exception e) { Console.Error.WriteLine(e); return 1; }
         }
     }
 }
-
-
-
