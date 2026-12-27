@@ -117,7 +117,7 @@ namespace Screenshot {
                     }
                     f.Pick((i+1)%4);
                     Assert(f.HintBounds.IsEmpty,"hide on switch");
-                    Assert(f.CurrentSize==(i==2?24:4),"independent");
+                    Assert(f.CurrentSize==(i==2?24:i==3?48:4),"independent");
                     f.Pick(i);
                     Assert(f.CurrentSize==(i==3?144:48),"remember tool");
                     f.Key(Keys.Control|Keys.Z);
@@ -132,12 +132,50 @@ namespace Screenshot {
                     f.OnKeyPress(new KeyPressEventArgs('X'));
                     Assert(f.Painted()>0,"letter at edge");
                 }
+                for(int i=0;i<4;i++) using(var f=new Checks(source,Point.Empty,file)) {
+                    IntPtr handle=f.Handle;
+                    f.Stroke(400,300,439,339);
+                    Rectangle crop=f.State.Box;
+                    f.Pick(i);
+                    Assert(f.CurrentSize==(i==3?144:48),"reload tool "+i);
+                    f.Wheel(-120*(i==3?60:42));
+                    f.Key(Keys.F2);
+                    f.Stroke(60,60,220,i==2?140:60);
+                    if(i==3) {f.OnKeyPress(new KeyPressEventArgs('X')); f.Key(Keys.Enter);}
+                    Assert(f.Count==1 && f.State.Box==crop && f.Painted()==0,"outside excluded "+i);
+                    using(var screen=new Bitmap(900,600))
+                    using(var g=Graphics.FromImage(screen)) {
+                        f.OnPaint(new PaintEventArgs(g,f.ClientRectangle));
+                        bool visible=false;
+                        for(int x=60;x<110;x++) for(int y=55;y<94;y++)
+                            visible|=screen.GetPixel(x,y).B>150;
+                        Assert(visible,"outside visible "+i);
+                    }
+                    if(i==3) {
+                        f.Stroke(64,65,404,305);
+                        Assert(f.Painted()>0,"drag text into crop");
+                    }
+                    f.Key(Keys.Control|Keys.Z);
+                    Assert(f.Count==0,"undo outside "+i);
+                    if(i==0) {
+                        f.Stroke(100,320,800,320);
+                        using(var image=f.Render())
+                            Assert(image.Size==crop.Size && image.GetPixel(0,20).B>200 &&
+                                image.GetPixel(image.Width-1,20).B>200,"cross both edges");
+                    }
+                }
+                using(var f=new Checks(source,Point.Empty,file)) {
+                    IntPtr handle=f.Handle;
+                    f.Stroke(100,100,599,399);
+                    for(int i=0;i<4;i++) {f.Pick(i); Assert(f.CurrentSize==(i==3?24:6),"reload reduced size");}
+                }
+                Console.WriteLine("PASS persisted sizes, full monitor, outside undo, crop crossing, text drag into crop");
                 Console.WriteLine("PASS text beam, blinking caret, draft and committed drag, wheel resize, export, edge");
                 File.WriteAllText(file,"broken");
                 using(var invalid=new Checks(source,Point.Empty,file))
                     Assert(invalid.InkArgb==Color.FromArgb(188,32,72).ToArgb(),"invalid fallback");
                 Console.WriteLine("PASS color reload, four tools, partial notches, limits, active drafts, independent sizes and frozen marks");
-            } finally {File.Delete(file);}
+            } finally {File.Delete(file); File.Delete(file+".sizes");}
         }
     }
 }

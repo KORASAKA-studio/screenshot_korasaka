@@ -91,7 +91,7 @@ namespace Screenshot {
             }
         }
         Mark TextAt(Point p) {
-            if(tool!=3 || !State.Box.Contains(p) || (!hidden && PanelFor().Hit(p)>=0)) return null;
+            if(tool!=3 || !ClientRectangle.Contains(p) || (!hidden && PanelFor().Hit(p)>=0)) return null;
             if(draft!=null && TextBoxOf(draft).Contains(p)) return draft;
             for(int i=marks.Count-1;i>=0;i--)
                 if(marks[i].Tool==3 && TextBoxOf(marks[i]).Contains(p)) return marks[i];
@@ -107,7 +107,7 @@ namespace Screenshot {
             pointer=p;
             if(tool!=3) return;
             if(moving!=null || TextAt(p)!=null) Cursor=Cursors.SizeAll;
-            else if(State.Box.Contains(p) && (hidden || PanelFor().Hit(p)<0)) Cursor=BeamCursor();
+            else if(ClientRectangle.Contains(p) && (hidden || PanelFor().Hit(p)<0)) Cursor=BeamCursor();
             else Cursor=Cursors.Cross;
             RefreshPointer();
         }
@@ -115,20 +115,20 @@ namespace Screenshot {
             get {
                 if(draft==null || draft.Tool!=3 || !caretOn) return Rectangle.Empty;
                 Rectangle r=TextBoxOf(draft);
-                return new Rectangle(Math.Min(State.Box.Right-1,r.Right),r.Top,1,r.Height);
+                return new Rectangle(Math.Min(ClientRectangle.Right-1,r.Right),r.Top,1,r.Height);
             }
         }
         internal Rectangle BeamBox {
             get {
-                if(tool!=3 || Cursor!=blank || blank==null || !State.Box.Contains(pointer)) return Rectangle.Empty;
+                if(tool!=3 || Cursor!=blank || blank==null || !ClientRectangle.Contains(pointer)) return Rectangle.Empty;
                 int h=CurrentSize, w=Math.Max(4,Math.Min(16,h/3));
-                return new Rectangle(pointer.X-w/2,Math.Max(State.Box.Top,Math.Min(pointer.Y,State.Box.Bottom-h)),w,h);
+                return new Rectangle(pointer.X-w/2,Math.Max(ClientRectangle.Top,Math.Min(pointer.Y,ClientRectangle.Bottom-h)),w,h);
             }
         }
         void PaintTextUI(Graphics g) {
             if(tool!=3) return;
             var saved=g.Save();
-            g.SetClip(State.Box,CombineMode.Intersect);
+            g.SetClip(ClientRectangle,CombineMode.Intersect);
             Mark target=moving??TextAt(pointer);
             if(target!=null) {
                 Rectangle box=Rectangle.Inflate(TextBoxOf(target),2,2);
@@ -188,12 +188,30 @@ namespace Screenshot {
         internal bool ChooseColor(Color color) {
             ink=color;
             if(inkFile==null) return true;
-            string temp=inkFile+"."+Guid.NewGuid().ToString("N");
+            return SaveSetting(inkFile,(color.ToArgb()&0xffffff).ToString());
+        }
+        bool sizeWarning;
+        void LoadSizes() {
+            if(inkFile==null) return;
             try {
-                Directory.CreateDirectory(Path.GetDirectoryName(inkFile));
-                File.WriteAllText(temp,(color.ToArgb()&0xffffff).ToString());
-                if(File.Exists(inkFile)) File.Replace(temp,inkFile,null);
-                else File.Move(temp,inkFile);
+                string path=inkFile+".sizes";
+                if(!File.Exists(path)) return;
+                string[] fields=File.ReadAllText(path).Split(',');
+                if(fields.Length!=sizes.Length) return;
+                for(int i=0;i<fields.Length;i++) {
+                    int value;
+                    if(Int32.TryParse(fields[i],out value) && value>=(i==3?8:1) && value<=(i==3?144:48))
+                        sizes[i]=value;
+                }
+            } catch(IOException) {} catch(UnauthorizedAccessException) {}
+        }
+        static bool SaveSetting(string path,string data) {
+            string temp=path+"."+Guid.NewGuid().ToString("N");
+            try {
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                File.WriteAllText(temp,data);
+                if(File.Exists(path)) File.Replace(temp,path,null);
+                else File.Move(temp,path);
                 return true;
             } catch(IOException) {return false;}
               catch(UnauthorizedAccessException) {return false;}
@@ -213,7 +231,13 @@ namespace Screenshot {
             Mark target=text?(moving??TextAt(e.Location)??draft):null;
             int value=target==null?CurrentSize:target.Pixels;
             hintValue=Math.Max(text?8:1,Math.Min(text?144:48,value+steps*(text?2:1)));
-            if(target==null || target==draft) sizes[tool]=hintValue;
+            if((target==null || target==draft) && sizes[tool]!=hintValue) {
+                sizes[tool]=hintValue;
+                if(inkFile!=null && !SaveSetting(inkFile+".sizes",String.Join(",",sizes)) && !sizeWarning) {
+                    sizeWarning=true;
+                    MessageBox.Show(this,"Не удалось сохранить размеры инструментов для следующего снимка.","Screenshot");
+                }
+            }
             if(target!=null) target.Pixels=hintValue;
             else if(draft!=null) draft.Pixels=CurrentSize;
             if(text) { TrackText(e.Location); WakeCaret(); }
@@ -309,12 +333,12 @@ namespace Screenshot {
                 }
             }
             Finish();
-            if(tool<0 || !State.Box.Contains(p) || (ModifierKeys&Keys.Shift)!=0)
+            if(tool<0 || !ClientRectangle.Contains(p) || (ModifierKeys&Keys.Shift)!=0)
                 return marks.Count>0 && State.Hit(p)==0;
             draft=new Mark{Tool=tool,Ink=ink,Pixels=CurrentSize};
             draft.Path.Add(p);
             if(tool==3) {
-                Rectangle box=State.Box;
+                Rectangle box=State.Box.Contains(p)?State.Box:ClientRectangle;
                 int height=TextBoxOf(draft).Height;
                 draft.Path[0]=new Point(Math.Max(box.Left,Math.Min(p.X,box.Right-CurrentSize)),
                     Math.Max(box.Top,Math.Min(p.Y,box.Bottom-height)));
@@ -325,7 +349,7 @@ namespace Screenshot {
         }
         bool Trace(Point p,bool end) {
             if(moving!=null) {
-                Rectangle r=State.Box, box=TextBoxOf(moving);
+                Rectangle r=ClientRectangle, box=TextBoxOf(moving);
                 moving.Path[0]=new Point(Math.Max(r.Left,Math.Min(r.Right-box.Width,p.X-grab.X)),
                     Math.Max(r.Top,Math.Min(r.Bottom-box.Height,p.Y-grab.Y)));
                 if(end) {moving=null; Capture=false;}
@@ -337,7 +361,7 @@ namespace Screenshot {
                 if(tool!=0 && path.Count>1) path[1]=p;
                 else path.Add(p);
             }
-            if(end) Finish(); else Invalidate(State.Box);
+            if(end) Finish(); else Invalidate();
             return true;
         }
     }

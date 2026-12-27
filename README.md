@@ -2,14 +2,14 @@
 
 Capture a region of your Windows desktop, draw an arrow or type a label directly on the frozen screen, then paste the result into another app. Screenshot processes the image locally and does not upload it.
 
-**v0.4.0 · Windows x64 preview** · .NET Framework 4.8.1 · Portable
+**v0.5.0 · Windows x64 preview** · .NET Framework 4.8.1 · Portable
 
-[**Download Screenshot for Windows x64 (ZIP)**](https://raw.githubusercontent.com/KORASAKA-studio/screenshot_korasaka/main/downloads/Screenshot-v0.4.0-win-x64.zip) · [Source code](https://github.com/KORASAKA-studio/screenshot_korasaka/archive/refs/heads/main.zip)
+[**Download Screenshot for Windows x64 (ZIP)**](https://raw.githubusercontent.com/KORASAKA-studio/screenshot_korasaka/main/downloads/Screenshot-v0.5.0-win-x64.zip) · [Source code](https://github.com/KORASAKA-studio/screenshot_korasaka/archive/refs/heads/main.zip)
 
 <details>
 <summary>Verify the Windows ZIP (SHA-256)</summary>
 
-<code>eb4a1d13dc505e1568f255cdadf34d8105c3fa5847e5da805cde0b378ed92d0b</code>
+<code>4fdbbe7e24ac5d4589b9f627b3b809f5da6b072dd1b80598e8fc4efa8781ba08</code>
 
 </details>
 
@@ -17,7 +17,7 @@ Capture a region of your Windows desktop, draw an arrow or type a label directly
 
 1. Extract the Windows ZIP and run **Screenshot.exe**. Press **Ctrl+Shift+S** or use the tray menu to freeze the monitor under the pointer. Right-click the tray icon for settings and exit. Sign-in startup is off by default. To practice on a generated grid, run `.\Screenshot.exe --grid` in PowerShell.
 2. Drag to select a region. Drag the middle to move it or pull an edge to resize it. Hold **Shift** to adjust the selection while a tool is active.
-3. Draw with the marker, arrow or rectangle. For text, select **T**, click the starting point, type and press **Enter**.
+3. Draw anywhere on the frozen monitor with the marker, arrow or rectangle. Only the selected region and the parts of annotations inside it are copied or saved. For text, select **T**, click the starting point, type and press **Enter**.
 4. Press **Ctrl+C** to copy, then **Ctrl+V** in the destination app. Or press **Ctrl+S** to save a PNG. A successful export closes the overlay. Use the shortcut again for another capture.
 
 | Shortcut | Action |
@@ -27,7 +27,7 @@ Capture a region of your Windows desktop, draw an arrow or type a label directly
 | F2 | Hide or restore the toolbar |
 | Esc | Cancel without exporting |
 
-Use the color swatch to choose a color. Screenshot remembers it across captures and restarts in %LOCALAPPDATA%\Korasaka\Screenshot\color.txt. Each tool has its own size for the current capture. A dot previews stroke width as you scroll. With **T** selected, the I-beam shows the font size and a blinking caret marks the insertion point. Drag a label to move it. After pressing **Enter**, hover over a label until its outline appears, then scroll to resize it. These guides stay out of the exported image.
+Use the color swatch to choose a color. Screenshot remembers it across captures and restarts in %LOCALAPPDATA%\Korasaka\Screenshot\color.txt. Stroke widths and the default text size are also saved across captures and restarts, separately for each tool. Resizing an existing label affects only that label. A dot previews stroke width as you scroll. With **T** selected, the I-beam shows the font size and a blinking caret marks the insertion point. Drag a label to move it. After pressing **Enter**, hover over a label until its outline appears, then scroll to resize it. These guides stay out of the exported image.
 
 ## Build and test
 

@@ -56,7 +56,7 @@ namespace Screenshot {
         internal readonly Selection State;
         public Overlay(Bitmap image,Point origin,string colorFile=null) {
             inkFile=colorFile;
-            LoadColor();
+            LoadColor(); LoadSizes();
             sizeHint.Tick+=(s,e)=>{sizeHint.Stop();Invalidate();};
             blink.Tick+=(s,e)=>{
                 Rectangle old=CaretBox;
@@ -105,7 +105,7 @@ namespace Screenshot {
             if(Trace(e.Location,false)) return;
             if(tool==3) TrackText(e.Location);
             if(State.Box.Width>0 && !hidden && PanelFor().Hit(e.Location)>=0) { Cursor=Cursors.Hand; return; }
-            if(tool>=0 && State.Box.Contains(e.Location) && (ModifierKeys&Keys.Shift)==0) { if(tool!=3) Cursor=Cursors.Cross;return; }
+            if(tool>=0 && ClientRectangle.Contains(e.Location) && (ModifierKeys&Keys.Shift)==0) { if(tool!=3) Cursor=Cursors.Cross;return; }
             switch(State.Hit(e.Location)) {
                 case 1: case 2: Cursor=Cursors.SizeWE; break;
                 case 4: case 8: Cursor=Cursors.SizeNS; break;
@@ -156,7 +156,7 @@ namespace Screenshot {
                 g.FillRectangle(shade,ClientRectangle);
             g.Restore(saved);
             if(!valid) return;
-            PaintMarks(g,r);
+            PaintMarks(g,ClientRectangle);
             g.DrawRectangle(Pens.Orange,r.X-1,r.Y-1,r.Width+1,r.Height+1);
             foreach(int x in new int[]{r.Left,r.Left+r.Width/2,r.Right-1})
                 foreach(int y in new int[]{r.Top,r.Top+r.Height/2,r.Bottom-1})
