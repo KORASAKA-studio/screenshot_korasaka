@@ -19,11 +19,44 @@ namespace Screenshot {
             Assert(ProcessCmdKey(ref m,k),"key "+k);
         }
         static void EditorTests() {
+            using(var src=new Bitmap(900,600))
+            for(int run=0;run<2;run++) using(var f=new Checks(src,Point.Empty)) {
+                IntPtr handle=f.Handle;
+                f.Stroke(600,400,899,599);
+                Rectangle box=f.State.Box;
+                Assert(f.Count==0 && f.tool==0,"select without ink");
+                f.Stroke(650,450,700,460);
+                Assert(f.Count==1 && f.State.Box==box && f.Painted()>0,"first stroke");
+                f.Pick(0);
+                Assert(f.tool==0,"pencil stays active");
+                f.Pick(Corner.MoveButton);
+                f.Stroke(710,480,680,450);
+                box.Offset(-30,-30);
+                Assert(f.State.Box==box && f.Count==1 && f.tool<0,"move without ink");
+                f.Stroke(box.Right-1,450,box.Right-11,450);
+                Assert(f.State.Box.Width==290 && f.tool<0,"resize");
+                f.Pick(0);
+                Point a=new Point(710,480);
+                Assert(!f.Edit(a,true),"shift bypass");
+                f.State.Begin(a);
+                f.OnMouseUp(new MouseEventArgs(MouseButtons.Left,1,720,490,0));
+                Assert(f.State.Box.X==580 && f.tool==0 && f.Count==1,"shift move returns");
+                f.Stroke(650,490,700,510);
+                Assert(f.Count==2,"resume");
+                f.Key(Keys.Control|Keys.Z);
+                Assert(f.Count==1,"undo after move");
+                f.Pick(Corner.MoveButton);
+            }
             foreach(float scale in new[]{1f,1.25f,1.5f})
                 foreach(Rectangle r in new[]{new Rectangle(500,400,360,216),new Rectangle(1560,864,360,216),new Rectangle(1856,1040,64,40)}) {
                     Corner c=new Corner(r,new Size(1920,1080),scale);
                     Assert(!c.V.IntersectsWith(r)&&!c.H.IntersectsWith(r),"outside");
                     Assert(!c.Badge.IsEmpty&&!c.Badge.IntersectsWith(c.H)&&!c.Badge.IntersectsWith(c.V),"badge "+scale+" "+r);
+                    for(int i=0;i<c.Buttons.Length;i++) {
+                        Rectangle b=c.Buttons[i];
+                        Assert(c.H.Contains(b)||c.V.Contains(b),"button contained");
+                        Assert(c.Hit(new Point(b.X+b.Width/2,b.Y+b.Height/2))==i,"button hit");
+                    }
                     Assert(!c.Buttons[0].IntersectsWith(c.Buttons[8]),"separate");
                 }
             using(Bitmap source=new Bitmap(720,416))

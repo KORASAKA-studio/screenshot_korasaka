@@ -2,14 +2,14 @@
 
 Capture a region of your Windows desktop, draw an arrow or type a label directly on the frozen screen, then paste the result into another app. Screenshot processes the image locally and does not upload it.
 
-**v0.6.2 · Windows x64 preview** · .NET Framework 4.8.1 · Portable
+**v0.6.3 · Windows x64 preview** · .NET Framework 4.8.1 · Portable
 
-[**Download Screenshot for Windows x64 (ZIP)**](https://raw.githubusercontent.com/KORASAKA-studio/screenshot_korasaka/main/downloads/Screenshot-v0.6.2-win-x64.zip) · [Source code](https://github.com/KORASAKA-studio/screenshot_korasaka/archive/refs/heads/main.zip)
+[**Download Screenshot for Windows x64 (ZIP)**](https://raw.githubusercontent.com/KORASAKA-studio/screenshot_korasaka/main/downloads/Screenshot-v0.6.3-win-x64.zip) · [Source code](https://github.com/KORASAKA-studio/screenshot_korasaka/archive/refs/heads/main.zip)
 
 <details>
 <summary>Verify the Windows ZIP (SHA-256)</summary>
 
-<code>b8c14837ac287a5a23716ad271b0c60e33d8fa1efd71f74e53b4c16073adff62</code>
+<code>6a266fec1c2dffcbff10f7705999668fe62c31aeb6e09d0a9012531d91718fba</code>
 
 </details>
 
@@ -20,7 +20,7 @@ Exit Screenshot from the tray and replace the executable in its existing folder 
 ## Take a screenshot
 
 1. Extract the Windows ZIP and run **Screenshot.exe**. Press **Ctrl+Shift+S** or use the tray menu to freeze the monitor under the pointer. Right-click the tray icon for settings and exit. Sign-in startup is off by default. To practice on a generated grid, run `.\Screenshot.exe --grid` in PowerShell.
-2. Drag to select a region. Drag the middle to move it or pull an edge to resize it. Hold **Shift** to adjust the selection while a tool is active.
+2. Drag to select a region. The pencil is ready as soon as you release the mouse. Drag to draw. To move the frame, select the four-way arrow below the pencil and drag inside the selection. Drag an edge to resize it. Select the pencil to draw again, or hold **Shift** while drawing tools are selected to adjust the frame temporarily.
 3. Draw anywhere on the frozen monitor with the marker, arrow or rectangle. Only the selected region and the parts of annotations inside it are copied or saved. For text, select **T**, click the starting point, type and press **Enter**.
 4. Press **Ctrl+C** to copy, then **Ctrl+V** in the destination app. Or press **Ctrl+S** to save a PNG. A successful export closes the overlay. Use the shortcut again for another capture.
 

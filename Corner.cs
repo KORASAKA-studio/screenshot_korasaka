@@ -6,12 +6,13 @@ using System.Windows.Forms;
 namespace Screenshot {
     internal partial class Overlay {
         internal sealed class Corner {
-            internal Rectangle[] Buttons=new Rectangle[9];
+            internal const int MoveButton=9, ButtonCount=10;
+            internal Rectangle[] Buttons=new Rectangle[ButtonCount];
             internal Rectangle V,H,Badge;
             internal float Scale;
             internal int X,Y;
             public Corner(Rectangle r,Size size,float scale) {
-                Scale=Math.Min(scale,Math.Min(size.Width/132f,size.Height/268f));
+                Scale=Math.Min(scale,Math.Min(size.Width/132f,size.Height/304f));
                 int w=size.Width,h=size.Height;
                 bool left=w-r.Right<P(52) && r.Left>w-r.Right;
                 bool top=h-r.Bottom<P(52) && r.Top>h-r.Bottom;
@@ -20,11 +21,15 @@ namespace Screenshot {
                 int y=top?r.Top-P(52):r.Bottom+P(12);
                 int l=Math.Max(0,Math.Min(w-P(132),x-(left?0:P(92))));
                 if(left && r.Width<P(160)) l=Math.Max(0,Math.Min(l,w-P(184)));
-                int t=Math.Max(0,Math.Min(h-P(268),y-(top?0:P(228))));
-                x=l+(left?0:P(132)-P(40)); y=t+(top?0:P(268)-P(40));
-                V=new Rectangle(x,t,P(40),P(268)); H=new Rectangle(l,y,P(132),P(40));
+                int t=Math.Max(0,Math.Min(h-P(304),y-(top?0:P(264))));
+                x=l+(left?0:P(132)-P(40)); y=t+(top?0:P(304)-P(40));
+                V=new Rectangle(x,t,P(40),P(304)); H=new Rectangle(l,y,P(132),P(40));
                 Buttons[8]=new Rectangle(x,y,P(40),P(40));
-                for(int i=0;i<6;i++) Buttons[i]=new Rectangle(x+P(2),t+P((top?52:0)+36*i),P(36),P(36));
+                int[] order={0,MoveButton,1,2,3,4,5};
+                for(int i=0;i<order.Length;i++) {
+                    int row=(top?52:0)+36*i;
+                    Buttons[order[i]]=new Rectangle(x+P(2),t+P(row),P(36),P(row+36)-P(row));
+                }
                 for(int i=0;i<2;i++) Buttons[6+i]=new Rectangle(l+P((left?52:0)+40*i),y,P(40),P(40));
                 int bw=P(r.Width>=1000 || r.Height>=1000?126:104),bh=P(30);
                 int bx=Math.Max(0,Math.Min(w-bw,left?r.Right-bw:r.Left));
@@ -37,8 +42,8 @@ namespace Screenshot {
             }
             int P(int n) {return (int)Math.Round(n*Scale);}
             public int Hit(Point p) {
-                for(int i=0;i<9;i++) if(Buttons[i].Contains(p)) return i;
-                return V.Contains(p)||H.Contains(p)||Badge.Contains(p)?9:-1;
+                for(int i=0;i<Corner.ButtonCount;i++) if(Buttons[i].Contains(p)) return i;
+                return V.Contains(p)||H.Contains(p)||Badge.Contains(p)?ButtonCount:-1;
             }
         }
         float dpi=1;
@@ -73,11 +78,11 @@ namespace Screenshot {
             Corner c=PanelFor(); float s=c.Scale;
             g.SmoothingMode=SmoothingMode.AntiAlias;
             Panel(g,c.V,s); Panel(g,c.H,s);
-            for(int i=0;i<9;i++) {
+            for(int i=0;i<Corner.ButtonCount;i++) {
                 Rectangle b=c.Buttons[i];
                 var saved=g.Save();
                 g.TranslateTransform(b.X+b.Width/2f,b.Y+b.Height/2f); g.ScaleTransform(s,s);
-                using(var p=new Pen(i==tool?Color.FromArgb(255,132,61):Color.White,2)) {
+                using(var p=new Pen(i==(tool<0?Corner.MoveButton:tool)?Color.FromArgb(255,132,61):Color.White,2)) {
                     p.LineJoin=LineJoin.Round; p.StartCap=p.EndCap=LineCap.Round;
                     if(i==tool && sizeHint.Enabled) {
                         using(var font=new Font("Segoe UI",14,FontStyle.Bold,GraphicsUnit.Pixel))
@@ -86,6 +91,13 @@ namespace Screenshot {
                     } else switch(i) {
                         case 0:g.DrawPolygon(p,new[]{new Point(-10,10),new Point(-8,4),new Point(4,-11),new Point(11,-5),new Point(-1,9)});
                             g.DrawLine(p,-5,0,3,6);break;
+                        case Corner.MoveButton:
+                            for(int arm=0;arm<4;arm++) {
+                                g.DrawLine(p,0,0,0,-11);
+                                g.DrawLines(p,new[]{new Point(-4,-7),new Point(0,-11),new Point(4,-7)});
+                                g.RotateTransform(90);
+                            }
+                            break;
                         case 1:g.DrawLine(p,-9,9,9,-9);g.DrawLine(p,-4,-9,9,-9);g.DrawLine(p,9,-9,9,4);break;
                         case 2:g.DrawRectangle(p,-10,-8,20,16);break;
                         case 3:g.DrawLine(p,-9,-9,9,-9);g.DrawLine(p,0,-9,0,9);g.DrawLine(p,-5,9,5,9);break;

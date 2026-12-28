@@ -3,7 +3,7 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyFileVersion("0.6.2.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.6.3.0")]
 namespace Screenshot {
     internal static class Program {
         [STAThread]
@@ -83,7 +83,7 @@ namespace Screenshot {
         }
         protected override void OnMouseDown(MouseEventArgs e) {
             if(e.Button!=MouseButtons.Left) return;
-            if(Edit(e.Location)) return;
+            if(Edit(e.Location,(ModifierKeys&Keys.Shift)!=0)) return;
             State.Begin(e.Location); Capture=true; Invalidate();
         }
         protected override void OnMouseCaptureChanged(EventArgs e) {
@@ -119,7 +119,10 @@ namespace Screenshot {
         protected override void OnMouseUp(MouseEventArgs e) {
             if(e.Button==MouseButtons.Left && Trace(e.Location,true)) return;
             if(e.Button!=MouseButtons.Left || !State.Active) return;
-            State.End(e.Location); Capture=false; Invalidate();
+            bool created=State.Creating;
+            State.End(e.Location);
+            if(created && State.Box.Width>0) SelectTool(0);
+            Capture=false; Invalidate();
         }
         Rectangle Badge(Rectangle r) {
             string label=r.Width+" × "+r.Height+" px";

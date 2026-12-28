@@ -11,6 +11,7 @@ namespace Screenshot {
         Rectangle original;
         Point anchor;
         int mode;
+        public bool Creating { get { return Active && mode==0; } }
 
         public Selection(Size size) { this.size=size; }
         static int Limit(int x,int max) { return Math.Min(max,Math.Max(0,x)); }
@@ -54,5 +55,3 @@ namespace Screenshot {
         public void CancelDrag() { if(Active) Box=original; Active=false; }
     }
 }
-
-

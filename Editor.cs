@@ -274,6 +274,12 @@ namespace Screenshot {
         }
         internal Action<Bitmap> CopyImage=b=>Clipboard.SetImage(b);
         internal Action<Bitmap> SavePng=null;
+        void SelectTool(int id) {
+            tool=id;
+            wheelDelta=0;
+            sizeHint.Stop();
+            Cursor=Cursors.Cross;
+        }
         void ActionAt(int id) {
             if(id==8) { Close(); return; }
             if(id==5) {
@@ -282,7 +288,7 @@ namespace Screenshot {
                 Invalidate(); return;
             }
             Finish();
-            if(id<4) {tool=tool==id?-1:id; wheelDelta=0; sizeHint.Stop(); Cursor=Cursors.Cross;}
+            if(id<4 || id==Corner.MoveButton) SelectTool(id==Corner.MoveButton?-1:id);
             else if(id==4) {
                 using(var dlg=new ColorDialog{Color=ink,FullOpen=true})
                     if(dlg.ShowDialog(this)==DialogResult.OK && !ChooseColor(dlg.Color))
@@ -319,11 +325,11 @@ namespace Screenshot {
             else if(!Char.IsControl(e.KeyChar)) s+=e.KeyChar;
             draft.Caption=s; TrackText(pointer); WakeCaret(); e.Handled=true; Invalidate();
         }
-        bool Edit(Point p) {
+        internal bool Edit(Point p,bool shift) {
             if(State.Box.Width==0) return false;
             int id=hidden?-1:PanelFor().Hit(p);
-            if(id>=0) {if(id<9) ActionAt(id); return true;}
-            if(tool==3 && (ModifierKeys&Keys.Shift)==0) {
+            if(id>=0) {if(id<Corner.ButtonCount) ActionAt(id); return true;}
+            if(tool==3 && !shift) {
                 Mark hit=TextAt(p);
                 if(hit!=null) {
                     if(hit!=draft) Finish();
@@ -333,7 +339,7 @@ namespace Screenshot {
                 }
             }
             Finish();
-            if(tool<0 || !ClientRectangle.Contains(p) || (ModifierKeys&Keys.Shift)!=0)
+            if(tool<0 || !ClientRectangle.Contains(p) || shift)
                 return marks.Count>0 && State.Hit(p)==0;
             draft=new Mark{Tool=tool,Ink=ink,Pixels=CurrentSize};
             draft.Path.Add(p);
