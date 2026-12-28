@@ -3,6 +3,7 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.Windows.Forms;
 
+[assembly: System.Reflection.AssemblyFileVersion("0.6.2.0")]
 namespace Screenshot {
     internal static class Program {
         [STAThread]

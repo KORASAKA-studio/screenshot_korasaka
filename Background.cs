@@ -6,29 +6,99 @@ using System.Runtime.InteropServices;
 using Microsoft.Win32;
 
 namespace Screenshot {
-    internal static class Startup {
+    // Keep an exact snapshot. A hotkey-only save never touches Run.
+    internal sealed class Startup {
         const string Run=@"Software\Microsoft\Windows\CurrentVersion\Run";
         const string Name="Korasaka.Screenshot";
-        internal static string Command { get {return "\""+Application.ExecutablePath+"\" --background";} }
-        internal static bool Read() {
-            using(var key=Registry.CurrentUser.OpenSubKey(Run)) {
-                object value=key==null?null:key.GetValue(Name);
-                if(value==null) return false;
-                if(!String.Equals(value as string,Command,StringComparison.OrdinalIgnoreCase))
-                    throw new IOException("Запись запуска указывает на другой файл.");
-                return true;
+        const string Tail="\" --background";
+        readonly Func<string> read;
+        readonly Action<string,string> replace;
+        internal readonly string Current;
+        internal string Initial {get;private set;}
+        internal bool Other {get;private set;}
+        internal static string Command {get{return Quote(Application.ExecutablePath);}}
+        internal static string Quote(string path) {return "\""+path+Tail;}
+        internal Startup():this(Application.ExecutablePath,ReadWindows,ReplaceWindows) {}
+        internal Startup(string path,Func<string> read,Action<string,string> replace) {
+            Current=Quote(path);this.read=read;this.replace=replace;
+        }
+        static string ReadValue(RegistryKey key) {
+            if(key==null) return null;
+            object raw=key.GetValue(Name,null,RegistryValueOptions.DoNotExpandEnvironmentNames);
+            if(raw==null) {
+                foreach(string n in key.GetValueNames())
+                    if(String.Equals(n,Name,StringComparison.OrdinalIgnoreCase)) throw Unknown();
+                return null;
+            }
+            if(!(raw is string) || key.GetValueKind(Name)!=RegistryValueKind.String) throw Unknown();
+            return (string)raw;
+        }
+        static string ReadWindows() {
+            using(var key=Registry.CurrentUser.OpenSubKey(Run)) return ReadValue(key);
+        }
+        static void ReplaceWindows(string expected,string next) {
+            using(var key=Registry.CurrentUser.CreateSubKey(Run)) {
+                if(ReadValue(key)!=expected) throw Changed();
+                if(next==null) key.DeleteValue(Name,true);
+                else key.SetValue(Name,next,RegistryValueKind.String);
             }
         }
-        internal static void Write(bool enabled) {
-            if(Read()==enabled) return;
-            if(enabled && Command.Length>260) throw new IOException("Слишком длинный путь к программе.");
-            using(var key=Registry.CurrentUser.CreateSubKey(Run)) {
-                if(enabled) key.SetValue(Name,Command,RegistryValueKind.String);
-                else key.DeleteValue(Name,false);
-            }
+        static IOException Unknown() {return new IOException("Неизвестная запись запуска. Изменения заблокированы.");}
+        static IOException Changed() {return new IOException("Запись изменилась. Откройте настройки заново.");}
+        static string Digest(string path) {
+            using(var file=File.OpenRead(path))
+            using(var sha=System.Security.Cryptography.SHA256.Create())
+                return BitConverter.ToString(sha.ComputeHash(file)).Replace("-","");
+        }
+        // Never run the stored command. A matching filename alone is insufficient.
+        internal bool Known(string command) {
+            if(command==null || command.Length<=Tail.Length+1 || command[0]!='"' ||
+                !command.EndsWith(Tail,StringComparison.Ordinal)) return false;
+            string path=command.Substring(1,command.Length-1-Tail.Length);
+            if(path.Length<4 || path[1]!=':' || path[2]!='\\' || path.IndexOf('"')>=0 ||
+               path.IndexOf(':',2)>=0 || !path.EndsWith(@"\Screenshot.exe",StringComparison.OrdinalIgnoreCase)) return false;
+            try {
+                if(Path.GetFullPath(path)!=path || new DriveInfo(path.Substring(0,3)).DriveType!=DriveType.Fixed) return false;
+                var entry=new FileInfo(path);
+                if(!entry.Exists || entry.Length>16777216 || (entry.Attributes&FileAttributes.ReparsePoint)!=0) return false;
+                for(var dir=entry.Directory;dir!=null;dir=dir.Parent)
+                    if((dir.Attributes&FileAttributes.ReparsePoint)!=0) return false;
+                string hash=Digest(path);
+                switch(hash) {
+                    case "9BA163435B00F9636B931F849723F4A94B9DA437378ADE75F01AD8C7A363335C":
+                    case "2D6ABC61516141C87ED03402BCC9D0CE7C7FCEFFE4EC55BF0BF58DFC93D9CD4E":
+                    case "20D86DEACE0FAEF6794E6F76ABEA883542617F1C8E77876F33D1EC9B4D5F86EE":
+                    case "FF604257791174D6A10394F31E2F36AAA8955E286635D559B98D17DDB7F7FB28":
+                        return true;
+                    default:return hash==Digest(Application.ExecutablePath);
+                }
+            } catch(IOException) {return false;}
+              catch(UnauthorizedAccessException) {return false;}
+              catch(ArgumentException) {return false;}
+              catch(NotSupportedException) {return false;}
+        }
+        internal bool Load() {
+            string value=read();
+            Other=value!=null && !String.Equals(value,Current,StringComparison.OrdinalIgnoreCase);
+            if(Other && !Known(value)) {Other=false;throw Unknown();}
+            Initial=value;
+            return value!=null;
+        }
+        internal string Target(bool enabled,bool move) {
+            return !enabled?null:Initial==null || (Other && move)?Current:Initial;
+        }
+        internal void Commit(string target) {
+            if(target==Initial) return;
+            if(target!=null && (target!=Current || target.Length>260)) throw new IOException("Проверьте путь к программе.");
+            if(read()!=Initial || (Other && !Known(Initial))) throw Changed();
+            replace(Initial,target);
+        }
+        internal void Restore(string target) {
+            if(target==Initial) return;
+            if(read()!=target || (Other && !Known(Initial))) throw Changed();
+            replace(target,Initial);
         }
     }
-
     internal sealed class Binding : NativeWindow, IDisposable {
         [DllImport("user32.dll",SetLastError=true)]
         static extern bool RegisterHotKey(IntPtr window,int id,int mods,int key);
@@ -120,26 +190,14 @@ namespace Screenshot {
         readonly Binding binding;
         internal Tray():this(new Binding(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "Korasaka","Screenshot","hotkey.txt")),()=>Program.Capture(false),true) {}
-        readonly ContextMenuStrip menu=new ContextMenuStrip();
-        readonly ToolStripMenuItem shot=new ToolStripMenuItem("Сделать снимок");
+        readonly TrayMenu menu;
         readonly NotifyIcon icon=new NotifyIcon();
         readonly Timer delay=new Timer{Interval=160};
         Preferences settings;
         bool busy;
         internal Tray(Binding keys,Action capture,bool visible) {
             binding=keys;
-            menu.ShowImageMargin=false;
-            menu.Renderer=new DarkMenu();
-            menu.BackColor=Preferences.Surface;
-            menu.Items.Add(shot);
-            shot.Click+=(s,e)=>Request();
-            menu.Items.Add("Настройки…",null,(s,e)=>Configure());
-            menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("Выход",null,(s,e)=>ExitThread());
-            foreach(ToolStripItem item in menu.Items) {
-                item.ForeColor=Color.White;
-                if(item is ToolStripMenuItem) item.Padding=new Padding(10,8,10,8);
-            }
+            menu=new TrayMenu(Request,Configure,ExitThread);
             icon.Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             icon.ContextMenuStrip=menu;
             RefreshLabel();
@@ -156,10 +214,10 @@ namespace Screenshot {
             if(visible && !binding.Active) icon.ShowBalloonTip(5000,"Screenshot",Binding.Label(binding.Choice)+" недоступна. Откройте настройки.",ToolTipIcon.Warning);
         }
         void RefreshLabel() {
-            shot.ShortcutKeyDisplayString=binding.Current;
+            menu.Shortcut=binding.Current;
             icon.Text="Screenshot · "+binding.Current;
         }
-        internal string Shortcut {get{return shot.ShortcutKeyDisplayString;}}
+        internal string Shortcut {get{return menu.Shortcut;}}
         internal void Request() {
             if(busy) return;
             if(settings!=null) {

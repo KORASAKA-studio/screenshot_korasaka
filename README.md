@@ -2,16 +2,20 @@
 
 Capture a region of your Windows desktop, draw an arrow or type a label directly on the frozen screen, then paste the result into another app. Screenshot processes the image locally and does not upload it.
 
-**v0.5.0 · Windows x64 preview** · .NET Framework 4.8.1 · Portable
+**v0.6.2 · Windows x64 preview** · .NET Framework 4.8.1 · Portable
 
-[**Download Screenshot for Windows x64 (ZIP)**](https://raw.githubusercontent.com/KORASAKA-studio/screenshot_korasaka/main/downloads/Screenshot-v0.5.0-win-x64.zip) · [Source code](https://github.com/KORASAKA-studio/screenshot_korasaka/archive/refs/heads/main.zip)
+[**Download Screenshot for Windows x64 (ZIP)**](https://raw.githubusercontent.com/KORASAKA-studio/screenshot_korasaka/main/downloads/Screenshot-v0.6.2-win-x64.zip) · [Source code](https://github.com/KORASAKA-studio/screenshot_korasaka/archive/refs/heads/main.zip)
 
 <details>
 <summary>Verify the Windows ZIP (SHA-256)</summary>
 
-<code>4fdbbe7e24ac5d4589b9f627b3b809f5da6b072dd1b80598e8fc4efa8781ba08</code>
+<code>b8c14837ac287a5a23716ad271b0c60e33d8fa1efd71f74e53b4c16073adff62</code>
 
 </details>
+
+## Updating Screenshot
+
+Exit Screenshot from the tray and replace the executable in its existing folder to keep your sign-in startup path. If you run a new copy from another folder, open Settings and choose to start this version, then save. Changing only the shortcut leaves the previous startup path intact.
 
 ## Take a screenshot
 
@@ -37,7 +41,7 @@ In the source folder on Windows, run the following in PowerShell.
 .\Build.ps1 -Test
 ```
 
-The script uses the .NET Framework 64-bit C# compiler, WinForms and System.Drawing. Omit `-Test` to build only Screenshot.exe. Tests generate Settings.png, Editor.png and Result.png from a synthetic scene in the working directory.
+The script uses the .NET Framework 64-bit C# compiler, WinForms and System.Drawing. Omit `-Test` to build only Screenshot.exe. Tests generate Settings.png, Menu.png, Editor.png and Result.png from a synthetic scene in the working directory.
 
 ## Preview limits
 
